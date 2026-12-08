@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --surface: 255 255 255;
+  --surface-2: 248 250 252;
+  --ink: 15 23 42;
+  --ink-soft: 100 116 139;
+  --line: 226 232 240;
+}
+
+.dark {
+  --surface: 15 23 42;
+  --surface-2: 30 41 59;
+  --ink: 241 245 249;
+  --ink-soft: 148 163 184;
+  --line: 51 65 85;
+}
+
+html { font-size: 15px; }
+
+body {
+  @apply bg-surface-2 text-ink font-sans antialiased;
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { @apply bg-line rounded; }
+
+.card { @apply bg-surface border border-line rounded-xl shadow-sm; }
+
+.input {
+  @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink
+    placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition;
+}
+
+.btn-primary {
+  @apply inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white
+    hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/50 disabled:opacity-50 disabled:cursor-not-allowed transition;
+}
+.btn-ghost {
+  @apply inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink hover:bg-surface-2
+    border border-transparent hover:border-line disabled:opacity-50 transition;
+}
+.btn-danger {
+  @apply inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 transition;
+}
+
+.badge { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium; }
+
+table.data { @apply w-full text-sm; }
+table.data th { @apply text-left font-medium text-ink-soft px-3 py-2 border-b border-line whitespace-nowrap; }
+table.data td { @apply px-3 py-2 border-b border-line align-middle; }
+
+.animate-in { animation: fadeIn 160ms ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

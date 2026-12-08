@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JobTracker AI — payload de POST /api/v1/job-offers/batch",
+  "type": "object",
+  "properties": {
+    "externalExecutionId": { "type": ["string", "null"], "maxLength": 200 },
+    "startedAt": { "type": ["string", "null"], "format": "date-time" },
+    "finishedAt": { "type": ["string", "null"], "format": "date-time" },
+    "executionStatus": {
+      "type": ["string", "null"],
+      "enum": ["Pending", "Running", "Completed", "PartiallyCompleted", "Failed", null]
+    },
+    "offersFound": { "type": "integer", "minimum": 0 },
+    "portalsConsulted": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+    "errors": { "type": "array", "items": { "type": "string" } },
+    "offers": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": ["title", "company", "portal", "originalUrl"],
+        "properties": {
+          "externalId": { "type": ["string", "null"], "maxLength": 200 },
+          "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "company": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "description": { "type": ["string", "null"], "maxLength": 20000 },
+          "requirements": { "type": ["string", "null"], "maxLength": 20000 },
+          "responsibilities": { "type": ["string", "null"], "maxLength": 20000 },
+          "benefits": { "type": ["string", "null"], "maxLength": 20000 },
+          "seniority": {
+            "type": ["string", "null"],
+            "enum": ["Trainee", "Junior", "SemiSenior", "Senior", "Lead", "Architect", "NotSpecified", null]
+          },
+          "technologies": { "type": "array", "items": { "type": "string" }, "maxItems": 50 },
+          "country": { "type": ["string", "null"], "maxLength": 100 },
+          "location": { "type": ["string", "null"], "maxLength": 200 },
+          "workMode": {
+            "type": ["string", "null"],
+            "enum": ["Remote", "Hybrid", "OnSite", "NotSpecified", null]
+          },
+          "employmentType": {
+            "type": ["string", "null"],
+            "enum": ["FullTime", "PartTime", "Permanent", "Contractor", "Freelance", "Internship", "Temporary", "NotSpecified", null]
+          },
+          "publishedAt": { "type": ["string", "null"], "format": "date-time" },
+          "publicationDatePrecision": {
+            "type": ["string", "null"],
+            "enum": ["Exact", "DateOnly", "Approximate", "Unknown", null]
+          },
+          "portal": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "originalUrl": { "type": "string", "format": "uri", "maxLength": 2000, "pattern": "^https?://" },
+          "applicationUrl": { "type": ["string", "null"], "maxLength": 2000, "pattern": "^https?://" },
+          "salaryMinimum": { "type": ["number", "null"], "minimum": 0, "description": "salaryMaximum debe ser >= salaryMinimum si ambos están presentes (validado por el backend)." },
+          "salaryMaximum": { "type": ["number", "null"], "minimum": 0 },
+          "salaryCurrency": { "type": ["string", "null"], "maxLength": 10 },
+          "salaryPeriod": { "type": ["string", "null"], "maxLength": 20 },
+          "compatibilityScore": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+          "compatibilityExplanation": { "type": ["string", "null"], "maxLength": 4000 },
+          "verificationStatus": {
+            "type": ["string", "null"],
+            "enum": ["VerifiedActive", "PendingVerification", "Unreachable", "Expired", "Removed", null]
+          },
+          "lastVerifiedAt": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["offers"],
+  "additionalProperties": false
+}

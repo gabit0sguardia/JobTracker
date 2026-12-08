@@ -1,0 +1,115 @@
+{
+  "info": {
+    "name": "JobTracker AI API",
+    "description": "Colección para la API v1 de JobTracker AI (autenticación JWT + API Keys de agentes). Sin credenciales reales: usar el entorno.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "{{baseUrl}}" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (guarda accessToken y refreshToken)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "v1", "auth", "login"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}" }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', body.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', body.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        { "name": "Refresh (requiere X-Requested-With; admite cookie HttpOnly)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-Requested-With", "value": "XMLHttpRequest" }], "url": { "raw": "{{baseUrl}}/api/v1/auth/refresh", "host": ["{{baseUrl}}"], "path": ["api", "v1", "auth", "refresh"] }, "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}" } }  },
+        { "name": "Me", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/v1/auth/me", "host": ["{{baseUrl}}"], "path": ["api", "v1", "auth", "me"] } } }
+      ]
+    },
+    {
+      "name": "Agentes y API Keys",
+      "item": [
+        {
+          "name": "Crear agente",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/agents", "host": ["{{baseUrl}}"], "path": ["api", "v1", "agents"] },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Mi agente de ejemplo\",\n  \"provider\": \"Ejemplo\",\n  \"description\": \"Agente creado desde Postman\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.collectionVariables.set('agentId', pm.response.json().id);"] } }]
+        },
+        {
+          "name": "Crear API Key (guarda rawKey)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/agents/{{agentId}}/api-keys", "host": ["{{baseUrl}}"], "path": ["api", "v1", "agents", "{{agentId}}", "api-keys"] },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Key Postman\",\n  \"permissions\": [\"SubmitOffers\", \"SubmitBatch\", \"CheckDuplicates\", \"ManageExecutions\"]\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.collectionVariables.set('apiKey', pm.response.json().rawKey);"] } }]
+        },
+        { "name": "Listar API Keys", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/v1/agents/{{agentId}}/api-keys", "host": ["{{baseUrl}}"], "path": ["api", "v1", "agents", "{{agentId}}", "api-keys"] } } }
+      ]
+    },
+    {
+      "name": "Agente — Recepción de ofertas",
+      "item": [
+        {
+          "name": "Batch (X-API-Key)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "{{apiKey}}" },
+              { "key": "Idempotency-Key", "value": "postman-{{$randomUUID}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/v1/job-offers/batch", "host": ["{{baseUrl}}"], "path": ["api", "v1", "job-offers", "batch"] },
+            "body": { "mode": "raw", "raw": "{\n  \"externalExecutionId\": \"{{$randomUUID}}\",\n  \"executionStatus\": \"Completed\",\n  \"offersFound\": 1,\n  \"portalsConsulted\": [\"PortalEjemplo\"],\n  \"offers\": [\n    {\n      \"externalId\": \"ejemplo-{{$randomUUID}}\",\n      \"title\": \"Software Developer\",\n      \"company\": \"Empresa de ejemplo\",\n      \"seniority\": \"SemiSenior\",\n      \"technologies\": [\"C#\", \".NET\"],\n      \"country\": \"Argentina\",\n      \"location\": \"Buenos Aires\",\n      \"workMode\": \"Remote\",\n      \"employmentType\": \"FullTime\",\n      \"portal\": \"PortalEjemplo\",\n      \"originalUrl\": \"https://portal.example/job/{{$randomUUID}}\",\n      \"verificationStatus\": \"PendingVerification\"\n    }\n  ]\n}" }
+          }
+        },
+        {
+          "name": "Check duplicate",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-API-Key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/job-offers/check-duplicate", "host": ["{{baseUrl}}"], "path": ["api", "v1", "job-offers", "check-duplicate"] },
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Software Developer\",\n  \"company\": \"Empresa de ejemplo\",\n  \"portal\": \"PortalEjemplo\",\n  \"originalUrl\": \"https://portal.example/job/123\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Usuario — Ofertas y postulaciones",
+      "item": [
+        { "name": "Listar ofertas", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/v1/job-offers?page=1&pageSize=25", "host": ["{{baseUrl}}"], "path": ["api", "v1", "job-offers"], "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "25" }] } } },
+        { "name": "Dashboard summary", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/v1/dashboard/summary", "host": ["{{baseUrl}}"], "path": ["api", "v1", "dashboard", "summary"] } } },
+        { "name": "Crear postulación", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/v1/applications", "host": ["{{baseUrl}}"], "path": ["api", "v1", "applications"] }, "body": { "mode": "raw", "raw": "{\n  \"jobOfferId\": \"REEMPLAZAR_CON_ID_REAL\"\n}" } } }
+      ]
+    },
+    {
+      "name": "Agente — Ejecuciones (ManageExecutions)",
+      "item": [
+        { "name": "Registrar ejecución (estado preservado)", "request": { "method": "POST", "header": [{ "key": "X-API-Key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/v1/search-executions", "host": ["{{baseUrl}}"], "path": ["api", "v1", "search-executions"] }, "body": { "mode": "raw", "raw": "{\n  \"externalExecutionId\": \"{{$randomUUID}}\",\n  \"startedAt\": \"2026-12-08T10:00:00Z\",\n  \"finishedAt\": \"2026-12-08T10:05:00Z\",\n  \"executionStatus\": \"Failed\",\n  \"offersFound\": 0,\n  \"portalsConsulted\": [\"Portal\"],\n  \"errors\": [\"timeout del portal\"]\n}" } } },
+        { "name": "Actualizar ejecución propia", "request": { "method": "PATCH", "header": [{ "key": "X-API-Key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/v1/search-executions/{{executionId}}", "host": ["{{baseUrl}}"], "path": ["api", "v1", "search-executions", "{{executionId}}"] }, "body": { "mode": "raw", "raw": "{\n  \"executionStatus\": \"Completed\",\n  \"finishedAt\": \"2026-12-08T10:05:00Z\"\n}" } } }
+      ]
+    },
+    {
+      "name": "Sistema",
+      "item": [
+        { "name": "Health", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] } } },
+        { "name": "Version", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/v1/system/version", "host": ["{{baseUrl}}"], "path": ["api", "v1", "system", "version"] } } }
+      ]
+    }
+  ]
+}
