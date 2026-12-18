@@ -13,6 +13,9 @@ public static class Policies
     /// <summary>Agente autenticado con API Key y permiso SubmitBatch (o SubmitOffers).</summary>
     public const string AgentBatch = "AgentBatch";
 
+    /// <summary>Servidor MCP (/mcp): usuario JWT o agente con API Key, ambos esquemas válidos.</summary>
+    public const string McpServer = "McpServer";
+
     /// <summary>Agente autenticado con API Key y permiso CheckDuplicates.</summary>
     public const string AgentDuplicate = "AgentDuplicate";
 
@@ -144,6 +147,10 @@ public static class AuthorizationRegistration
                 .AddRequirements(new AgentPermissionRequirement(ApiKeyPermission.ManageExecutions)))
             .AddPolicy(Policies.OfferSubmit, p => p.RequireAuthenticatedUser()
                 .AddRequirements(new UserOrAgentPermissionRequirement(ApiKeyPermission.SubmitBatch, ApiKeyPermission.SubmitOffers)))
+            // MCP: cualquier principal autenticado (JWT Bearer de usuario o X-API-Key de agente);
+            // las herramientas aplican sus propios chequeos de permiso según operación.
+            .AddPolicy(Policies.McpServer, p => p.RequireAuthenticatedUser()
+                .AddAuthenticationSchemes("Bearer", "ApiKey"))
             .AddPolicy(Policies.DuplicateCheck, p => p.RequireAuthenticatedUser()
                 .AddRequirements(new UserOrAgentPermissionRequirement(ApiKeyPermission.CheckDuplicates)));
         return services;
