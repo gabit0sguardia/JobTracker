@@ -2,6 +2,28 @@
 
 Fecha: 2026-12-08 · Alcance: revisión externa (v1.1 → v1.2) + auditoría interna de la versión corregida. Metodología: revisión de código de los puntos de entrada, pruebas automatizadas y verificación en vivo con cURL.
 
+## Hallazgos de seguridad del servidor MCP (v1.3.1, 2026-12-18)
+
+### Correcciones de revisión v1.3.1
+
+| # | Punto | Estado |
+| --- | --- | --- |
+| S29 | Permisos de escritura MCP explícitos | ✅ Corregido: `SubmitBatchAsync` exige agente autenticado con `SubmitBatch` o `SubmitOffers` ANTES de despachar el comando (antes confiaba en que la política REST hubiera corrido, que vía MCP no ocurre). API Key válida sin permiso → `isError` sin guardar (probado en test y en vivo) |
+| S30 | Aislamiento por usuario en `consultar_ofertas` | ✅ Verificado: el handler del REST filtra `j.UserId == userId` del principal; sin parámetros cross-user. Test negativo confirma que una key solo lee/escrive lo del dueño |
+| S31 | `MaxDescriptionLength` | ✅ Aplicado: descripción/requisitos truncados al límite (default 20 000) antes del pipeline |
+| S32 | `semi_senior` → `SemiSenior` | ✅ Normalización de enums de entrada (niveles, modalidades ES/EN, tipos de empleo) tanto al escribir como al filtrar |
+
+### Hallazgos de v1.3 (verificados originalmente)
+
+| # | Punto | Estado |
+| --- | --- | --- |
+| S23 | `/mcp` sin escritura anónima | ✅ Sin credenciales → 401 antes del protocolo MCP (probado). Guardar con JWT de usuario (sin agente) → error MCP controlado `isError`, nunca escritura |
+| S24 | Autenticación MCP | ✅ Reutiliza la existente: X-API-Key de agente (resolución por prefijo + hash criptográfico) o JWT Bearer; política `McpServer` acepta ambos esquemas; el resto del pipeline (rate limiting, HTTPS redirect, forwarded headers) aplica igual |
+| S25 | Validación de datos y dedup en MCP | ✅ Mismo pipeline del REST: URL http/https verificada (se rechazan `javascript:`/`data:`), título/empresa obligatorios, dedup por URL normalizada/external id/fuentes → ninguna oferta se crea dos veces (probado) |
+| S26 | Límites | ✅ Máx. 50 ofertas por llamada MCP (`Mcp:MaxOffersPerBatch`, configurable), descripción ≤ 20 000, límite global de lote de 200 del pipeline y rate limiting del host |
+| S27 | Secretos | ✅ Ninguna clave/cadena en el repo: API Keys se generan en la app, config por variables de entorno en MonsterASP.NET; appsettings solo lleva defaults no sensibles |
+| S28 | OAuth | ⚠️ Documentado como evolución: el estándar MCP para servidores públicos es OAuth 2.1 (exigido por Connectors de ChatGPT y Claude para catálogos públicos); la API Key por header es la vía soportada hoy por Claude Desktop/Claude API, Gemini CLI y clientes genéricos. Añadir OAuth no rompe la API Key (esquemas ya conviven) |
+
 ## Hallazgos corregidos en v1.2 (revisión correctiva)
 
 | # | Hallazgo | Severidad | Corrección |
