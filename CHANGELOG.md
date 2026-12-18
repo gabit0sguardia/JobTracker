@@ -1,5 +1,37 @@
 # CHANGELOG — JobTracker AI
 
+## v1.3.1 (2026-12-18) — Correcciones de revisión sobre el servidor MCP
+
+Revisión de v1.3 aplicada antes de publicar. Sin cambios de arquitectura, base ni endpoints; solo el módulo MCP y sus pruebas.
+
+### Corregido
+- **Permisos de escritura explícitos en MCP** (hallazgo 1): `SubmitBatchAsync` validaba implícitamente (el handler REST presupone que la política `AgentBatch` ya corrió; vía MCP no la hay). Ahora se exige explícitamente: agente autenticado **con** permiso `SubmitBatch` o `SubmitOffers` antes de despachar `ReceiveBatchCommand`, replicando `[Authorize(Policy = AgentBatch)]` del REST. Una API Key válida sin permiso de escritura recibe error MCP controlado y no guarda nada.
+- **Aislamiento por usuario de `consultar_ofertas`** (hallazgo 2): verificado y documentado en el código — el `ListJobOffersHandler` (mismo del REST) filtra `j.UserId == userId` del principal autenticado; no existe parámetro para consultar ofertas de otro usuario. Una API Key solo ve las ofertas del usuario dueño de la key.
+- **`McpOptions.MaxDescriptionLength` aplicado realmente** (hallazgo 3): la descripción (y requisitos) de cada oferta se trunca al límite configurado (default 20 000) antes de llegar al pipeline; antes la opción existía pero no se aplicaba.
+- **`semi_senior` → `SemiSenior`** (hallazgo 4): nuevo `NormalizeEnumName` en la entrada MCP: `semi_senior`/`semi-senior`/`semi senior` → `SemiSenior`, `remoto`/`hibrido`/`presencial` → `Remote`/`Hybrid`/`OnSite`, y sinónimos de tipo de empleo (`full_time`→`FullTime`, `contrato`→`Contractor`, …). Antes estos valores quedaban en `NotSpecified` silenciosamente. El filtro `nivel` de `consultar_ofertas` usa el mismo normalizador.
+- El catch redundante de `UnauthorizedAgentException` se eliminó (el chequeo explícito ocurre antes del dispatch).
+
+### Pruebas
+- 3 pruebas nuevas en `McpServerTests` (total MCP: 12): **negativa** con API Key válida sin permiso de escritura → `agregar_oferta` y `agregar_ofertas_lote` dan `isError` y el total de ofertas queda IDÉNTICO (verificado contra el REST), mientras `verificar_conexion`/`consultar_ofertas` siguen OK; y `semi_senior`/`hibrido` persisten como `SemiSenior`/`Hybrid`.
+- Suite completa: **66 pruebas en verde** (18 unitarias + 48 de integración). Verificaciones en vivo con cURL incluidas.
+- **No publicado**: pendiente de despliegue en MonsterASP.NET (ver `docs/MCP.md`).
+
+## v1.3.0 (2026-12-18) — Servidor MCP remoto
+
+Servidor MCP (Model Context Protocol) en `/mcp` para que IAs remotas (Claude, ChatGPT, Gemini, Perplexity y clientes MCP compatibles) busquen ofertas laborales y las guarden en JobTracker AI. Sin cambios de arquitectura: se reutilizan los endpoints, la autenticación y el pipeline de ingesta existentes.
+
+### Servidor MCP
+- SDK oficial `ModelContextProtocol.AspNetCore 2.5.0` (compatible .NET 10), transporte HTTP **Streamable** (JSON-RPC sobre POST + SSE) expuesto en **`/mcp`**, habilitado con `Mcp__EnableServer=true` (default off).
+- 4 herramientas: `verificar_conexion` (lectura), `agregar_oferta` (escritura, URL original obligatoria + todos los campos del requerimiento: ubicación, modalidad, tecnologías, nivel, fecha, fuente, descripción, salarios…), `agregar_ofertas_lote` (máx. 50 por llamada) y `consultar_ofertas` (filtros + paginación).
+- Integración: las herramientas de escritura envían el MISMO `ReceiveBatchCommand` del REST `POST /api/v1/job-offers/batch` → validación, dedup por URL normalizada y procesamiento parcialmente válido idénticos. Resultados claros: guardadas/duplicadas/rechazadas + detalle por oferta con motivo.
+- Autenticación: la existente — `X-API-Key` de agente o JWT Bearer (política nueva `McpServer` que acepta ambos esquemas; el fallback solo-Bearer habría bloqueado a los agentes). **Sin escritura anónima**: `/mcp` sin credenciales devuelve 401 antes del protocolo MCP. Guardar con JWT de usuario da error MCP controlado (`isError`), nunca escritura.
+- Límites y validación: URL http/https verificada, límites de lote y descripción configurables (`Mcp:MaxOffersPerBatch`, `Mcp:MaxDescriptionLength`).
+
+### Pruebas
+- 9 pruebas nuevas `McpServerTests`: 401 anónimo, initialize con API Key, tools/list (4 herramientas), verificar_conexion, alta+duplicado (misma URL no crea dos), URL inválida rechazada con motivo, lote parcialmente válido, consultar_ofertas y JWT (lectura ok / escritura rechazada). Suite total: **63 pruebas en verde** (18 unitarias + 45 integración).
+- Pruebas en vivo cURL: initialize/tools/list/tools/call con API Key y JWT; duplicado detectado; URL inválida rechazada; lote parcial procesado; consulta con filtros.
+- Documentación: `docs/MCP.md` — conexión por IA con limitaciones reales de planes (ChatGPT Connectors requiere Plus/Pro/Team y OAuth para públicos; Gemini Connected Apps en despliegue progresivo, alternativa Gemini CLI gratuita; Perplexity Labs restringido a Pro/Max; Claude Desktop/Claude.ai y CLI sin costo), variables de entorno, publicación en MonsterASP.NET, prompt listo de búsqueda/carga para .NET, C#, Python, Java, React y Vue en Argentina. **No se afirma publicación**: URL final `https://jobtrackerai-api.runasp.net/mcp` queda pendiente de verificar tras el despliegue (verificación: sin auth debe dar 401, con 404 el flag no está activo).
+
 ## v1.2.0 (2026-12-08) — Revisión correctiva puntual
 
 Correcciones sobre v1.1 sin cambiar la arquitectura ni agregar funcionalidades ajenas. Verificación: backend **54 pruebas en verde** (18 unitarias + 36 de integración), frontend **20 Vitest en verde**, lint/build sin errores, smoke test completo SMOKE OK, y verificaciones en vivo del logout en modo cookie y del ciclo de fallo/reintento de la idempotencia.

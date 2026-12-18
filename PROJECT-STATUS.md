@@ -1,10 +1,12 @@
-# PROJECT-STATUS — JobTracker AI v1.2
+# PROJECT-STATUS — JobTracker AI v1.3.1
 
-Fecha: 2026-12-08 · Entorno de verificación: sandbox Linux, .NET SDK 10.0.404, Node 24, sin Docker y sin SQL Server local.
+Fecha: 2026-12-18 (revisión correctiva) · Entorno de verificación: sandbox Linux, .NET SDK 10.0.404, Node 24, sin Docker y sin SQL Server local.
 
 ## Estado
 
-**v1.2.0** — revisión correctiva puntual completada sobre v1.1 (sin reiniciar el proyecto, sin cambiar la arquitectura): cierre de sesión, alcance y consistencia transaccional de la idempotencia, y atomicidad por oferta. Detalle en [CHANGELOG.md](CHANGELOG.md), hallazgos de seguridad en [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) y resultados en [docs/TEST-REPORT.md](docs/TEST-REPORT.md).
+**v1.3.0** — servidor MCP remoto en `/mcp` (SDK oficial ModelContextProtocol.AspNetCore 2.5.0, transporte Streamable HTTP) con 4 herramientas para IAs, reutilizando el pipeline de ingesta del REST y la autenticación existente (API Key/JWT, sin escritura anónima). **Pendiente de desplegar** en MonsterASP.NET con `Mcp__EnableServer=true` — no verificado en producción. Detalle en [CHANGELOG.md](CHANGELOG.md), guía en [docs/MCP.md](docs/MCP.md).
+
+**v1.2.0** — revisión correctiva puntual completada sobre v1.1 (sin reiniciar el proyecto, sin cambiar la arquitectura): cierre de sesión, alcance y consistencia transaccional de la idempotencia, y atomicidad por oferta.
 
 ## Fases del proyecto (conservadas de v1.0)
 
@@ -20,7 +22,7 @@ Fecha: 2026-12-08 · Entorno de verificación: sandbox Linux, .NET SDK 10.0.404,
 | Verificación | Resultado |
 | --- | --- |
 | `dotnet restore` + `dotnet build` (backend) | Build succeeded, sin avisos NU190x (dependencias de seguridad parcheadas a 9.0.23) |
-| `dotnet test` backend | **54 pruebas en verde** (18 unitarias + 36 de integración: autorización, idempotencia con ámbito por agente, ejecuciones/validación) |
+| `dotnet test` backend | **66 pruebas en verde** (18 unitarias + 48 de integración: autorización, idempotencia, ejecuciones/validación, **MCP con permisos**) |
 | Verificación en vivo de políticas (cURL) | JWT en endpoints híbridos → 201; agente solo-CheckDuplicates → batch 403; agentes sin acceso a endpoints de usuario |
 | Verificación en vivo de idempotencia (cURL) | Replay con misma clave+cuerpo → respuesta idéntica; misma clave con otro cuerpo → 409 |
 | Verificación en vivo de cookie de refresh | Login establece cookie HttpOnly; refresh solo con cookie → 200 y SIN token en el cuerpo (modo seguro); sin `X-Requested-With` → 401 |
