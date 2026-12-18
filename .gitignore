@@ -1,0 +1,32 @@
+# .NET / backend
+bin/
+obj/
+*.user
+appsettings.*.Local.json
+publish/
+
+# Frontend / Node
+node_modules/
+dist/
+*.local
+.eslintcache
+
+# Entornos y secretos
+.env
+.env.*
+!.env.example
+
+# IDE / SO
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+TestResults/
+playwright-report/
+test-results/
+
+# Build incremental de TypeScript y artefactos de pruebas E2E
+*.tsbuildinfo
