@@ -31,7 +31,7 @@ public class SqlServerIntegrationTests
         static SqlServerFactory()
         {
             Environment.SetEnvironmentVariable("Admin__Email", "admin@jobtracker.local");
-            Environment.SetEnvironmentVariable("Admin__InitialPassword", "Integration-Test-2026!");
+            Environment.SetEnvironmentVariable("Admin__InitialPassword", TestCredentials.Password);
         }
 
         protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
@@ -40,7 +40,7 @@ public class SqlServerIntegrationTests
             builder.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString!);
             builder.UseSetting("Database:Name", $"sqlserver-{Guid.NewGuid():N}");
             builder.UseSetting("Database:AutoMigrate", "true");
-            builder.UseSetting("Jwt:SigningKey", "sqlserver-test-signing-key-0123456789abcdef-0123456789abcdef");
+            builder.UseSetting("Jwt:SigningKey", TestCredentials.SigningKey);
             builder.UseEnvironment(Microsoft.Extensions.Hosting.Environments.Development);
         }
     }
@@ -69,7 +69,7 @@ public class SqlServerIntegrationTests
             var login = await client.PostAsJsonAsync("/api/v1/auth/login", new
             {
                 email = "admin@jobtracker.local",
-                password = "Integration-Test-2026!"
+                password = TestCredentials.Password
             });
             login.EnsureSuccessStatusCode();
             var loginBody = await login.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);

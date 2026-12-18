@@ -23,14 +23,15 @@ public class ApiIntegrationTests : IClassFixture<ApiIntegrationTests.Factory>
         {
             // Seed credentials (read by DatabaseSeeder from environment; no defaults in code).
             Environment.SetEnvironmentVariable("Admin__Email", "admin@jobtracker.local");
-            Environment.SetEnvironmentVariable("Admin__InitialPassword", "Integration-Test-2026!");
+            Environment.SetEnvironmentVariable("Admin__InitialPassword", TestCredentials.Password);
         }
 
         protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
         {
             builder.UseSetting("Database:Provider", "InMemory");
             builder.UseSetting("Database:Name", $"integration-{Guid.NewGuid():N}");
-            builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-0123456789abcdef-0123456789abcdef");
+            builder.UseSetting("Jwt:SigningKey", TestCredentials.SigningKey);
+            builder.UseSetting("Mcp:EnableServer", "true");
             builder.UseEnvironment(Microsoft.Extensions.Hosting.Environments.Development);
         }
     }
@@ -53,7 +54,7 @@ public class ApiIntegrationTests : IClassFixture<ApiIntegrationTests.Factory>
         var response = await _client.PostAsJsonAsync("/api/v1/auth/login", new
         {
             email = "admin@jobtracker.local",
-            password = "Integration-Test-2026!"
+            password = TestCredentials.Password
         });
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<LoginResponse>(Json);

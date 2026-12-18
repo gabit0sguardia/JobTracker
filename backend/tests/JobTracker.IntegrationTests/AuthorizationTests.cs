@@ -32,7 +32,7 @@ public class AuthorizationTests : IClassFixture<ApiIntegrationTests.Factory>
         var response = await _client.PostAsJsonAsync("/api/v1/auth/login", new
         {
             email = "admin@jobtracker.local",
-            password = "Integration-Test-2026!"
+            password = TestCredentials.Password
         });
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(Json);

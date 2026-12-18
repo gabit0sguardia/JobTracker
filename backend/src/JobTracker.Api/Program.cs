@@ -10,6 +10,8 @@ using JobTracker.Infrastructure.Persistence;
 using JobTracker.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using JobTracker.Api.Mcp;
+using ModelContextProtocol.AspNetCore;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
@@ -82,6 +84,31 @@ services.AddAuthentication(options =>
 
 // Explicit authorization policies (users / agents / permissions) + user-only fallback policy.
 services.AddJobTrackerAuthorization();
+
+// ---------- Servidor MCP (Model Context Protocol) ----------
+// /mcp expone 4 herramientas (verificar_conexion, agregar_oferta, agregar_ofertas_lote,
+// consultar_ofertas) para IAs remotas. Autenticación: la MISMA del resto de la API
+// (JWT Bearer de usuario o X-API-Key de agente); sin escritura anónima.
+// "Mcp:EnableServer" (default false) lo habilita explícitamente en producción.
+var mcpEnabled = configuration.GetValue("Mcp:EnableServer", false);
+if (mcpEnabled)
+{
+    services.Configure<McpOptions>(configuration.GetSection("Mcp"));
+    // Transporte HTTP Streamable MCP-protocolo (JSON-RPC sobre POST + SSE opcional).
+    services.AddMcpServer(o =>
+        {
+            o.ServerInfo = new()
+            {
+                Name = "JobTracker AI",
+                Version = "1.0",
+            };
+            // Solo JSON-RPC sobre HTTP POST (el binding AspNetCore mapea /mcp).
+            o.Capabilities = new() { Tools = new() { ListChanged = false } };
+        })
+        .WithHttpTransport()
+        .WithToolsFromAssembly(typeof(JobTrackerMcpTools).Assembly);
+    services.AddHttpContextAccessor();
+}
 
 // ---------- CORS ----------
 services.AddCors(options =>
@@ -180,6 +207,14 @@ app.UseAuthorization();
 // Idempotency runs AFTER authentication and authorization: records are always associated
 // with an authenticated principal (user + agent) and the request body hash (item 4).
 app.UseMiddleware<IdempotencyMiddleware>();
+// /mcp: servidor MCP remoto (Streamable HTTP). [Authorize] dentro del map evita acceso anónimo;
+// IdempotencyMiddleware no aplica (solo POST /api/v1/job-offers/batch).
+if (mcpEnabled)
+{
+    // Política propia: acepta JWT Bearer (usuario) y X-API-Key (agente) — el fallback
+    // exige solo Bearer y rechazaría a las IAs autenticadas con API Key.
+    app.MapMcp("/mcp").RequireAuthorization(JobTracker.Api.Auth.Policies.McpServer);
+}
 app.MapControllers();
 app.MapHealthChecks("/health", new HealthCheckOptions
 {

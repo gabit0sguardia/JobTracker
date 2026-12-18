@@ -1,6 +1,71 @@
-# Informe de pruebas — JobTracker AI v1.2
+# Informe de pruebas — JobTracker AI v1.3.1
 
-Fecha: 2026-12-08 · Entorno: sandbox Linux, .NET SDK 10.0.404, Node 24, sin Docker y sin SQL Server local.
+Fecha: 2026-12-18 · Entorno: sandbox Linux, .NET SDK 10.0.405, sin Docker y sin SQL Server local (suite SQL Server gated se omite documentada, sin simulaciones).
+
+## Resultados ejecutados en v1.3.1 (correcciones de revisión, reales)
+
+```
+dotnet build  :  Build succeeded (JobTracker.Api)
+dotnet test   :  Passed! - Failed: 0, Passed: 18 - JobTracker.UnitTests.dll (net10.0)
+                 Passed! - Failed: 0, Passed: 48 - JobTracker.IntegrationTests.dll (net10.0)
+```
+
+Total backend: **66 pruebas en verde** (v1.3: 63; +3 nuevas).
+
+**Pruebas nuevas de v1.3.1 — permisos de escritura MCP**:
+
+| Prueba | Qué verifica |
+| --- | --- |
+| ApiKeySinPermisoEscritura_GuardarRechazado_SinDatosNuevos | API Key VÁLIDA sin SubmitBatch/SubmitOffers: `agregar_oferta` y `agregar_ofertas_lote` → `isError=true`; total de ofertas IDÉNTICO antes/después (nada guardado, verificado contra el REST); `consultar_ofertas` sigue OK |
+| ApiKeySinPermisoEscritura_ConsultaYVerificacionOk | La misma key RO mantiene `verificar_conexion` y `consultar_ofertas` operativos |
+| SemiSenior_ReconocidoComoEnumSemiSenior | `nivelExperiencia:"semi_senior"` + `modalidad:"hibrido"` persistan como `SemiSenior`/`Hybrid` (leído de vuelta por `consultar_ofertas`) |
+
+**Verificaciones en vivo (cURL, API corriendo con Mcp__EnableServer=true)**:
+
+- API Key sin permiso de escritura: `agregar_oferta` → `isError:true`; lote → `isError:true`; total de ofertas **3 → 3** (nada guardado); `verificar_conexion` → `conectado:true` y `consultar_ofertas` → `total:3` (la key sigue autenticando para lectura).
+- `semi_senior`/`hibrido` guardados y leídos de vuelta como `nivel:"SemiSenior"` y `modalidad:"Hybrid"`.
+
+## Resultados ejecutados en v1.3 (2026-12-18)
+
+## Resultados ejecutados en v1.3 (reales, no simulados)
+
+### Backend — `dotnet build` / `dotnet test`
+
+```
+dotnet build  :  Build succeeded (JobTracker.Api con ModelContextProtocol.AspNetCore 2.5.0)
+dotnet test   :  Passed! - Failed: 0, Passed: 18 - JobTracker.UnitTests.dll (net10.0)
+                 Passed! - Failed: 0, Passed: 45 - JobTracker.IntegrationTests.dll (net10.0)
+```
+
+Total backend: **63 pruebas en verde** (54 de v1.2 + 9 nuevas de MCP).
+
+**Pruebas nuevas de v1.3 — `McpServerTests` (servidor MCP en /mcp)**:
+
+| Prueba | Qué verifica |
+| --- | --- |
+| Anonimo_Recibe401_SinEscrituraAnonima | `/mcp` sin credenciales → 401 antes del protocolo MCP |
+| Initialize_ApiKey_DevuelveServerInfo | initialize con X-API-Key → serverInfo JobTracker AI 1.0 |
+| ToolsList_ExponeLas4Herramientas | tools/list expone exactamente agregar_oferta, agregar_ofertas_lote, consultar_ofertas, verificar_conexion |
+| VerificarConexion_DevuelveIdentidadDelAgente | verificar_conexion → conectado + identidad del agente autenticado |
+| AgregarOferta_GuardaYLaSegundaVezEsDuplicada_NoCreaDos | alta exitosa (guardadas=1) y la misma URL otra vez no crea una segunda oferta (actualizadas+duplicadas=1) |
+| AgregarOferta_UrlInvalida_RechazadaConMotivo | URL `javascript:` → rechazadas=1 con motivo "La URL original no es válida…" |
+| AgregarOfertasLote_LoteParcialmenteValido_InformaCadaResultado | lote con 1 válida + 1 inválida → guardadas=1, rechazadas=1 |
+| ConsultarOfertas_DevuelveLaOfertaGuardada | consulta con filtro encuentra la oferta guardada por MCP |
+| JwtUsuario_ConsultarOfertasOk_GuardarRequiereAgente | JWT usuario: consulta OK; escritura → isError=true controlado (sin agente no hay escritura anónima) |
+
+### Verificaciones en vivo adicionales (cURL contra API corriendo con Mcp__EnableServer=true)
+
+- **initialize** con X-API-Key → SSE con serverInfo (protocolo 2025-03-26).
+- **tools/list** → las 4 herramientas; **notifications/initialized** → 202.
+- **verificar_conexion** → conectado:true, agente 'MCP Test', usuarioId, límite 200.
+- **agregar_oferta** → guardadas:1 (oferta de prueba "Dev .NET Senior", Acme Corp).
+- **Misma URL otra vez** → actualizadas:1 con id IDENTICIO al original (misma oferta, no duplicado); **lote con dup + nueva + inválida** → 1/1/1 con detalle por ítem.
+- **URL inválida** (`javascript:alert(1)`) → rechazada con motivo.
+- **consultar_ofertas** con búsqueda → total, paginación y datos completos (tecnologías, nivel, fuente).
+- **JWT usuario** en escritura → isError controlado del servidor MCP.
+- Smoke test REST completo (`scripts/smoke-test.sh`) sobre la misma build → sin regresiones.
+
+## Resultados de v1.2 (2026-12-08) · Entorno: sandbox Linux, .NET SDK 10.0.404, Node 24, sin Docker y sin SQL Server local.
 
 ## Resultados ejecutados en v1.2 (reales, no simulados)
 
